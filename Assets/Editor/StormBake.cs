@@ -53,6 +53,7 @@ public static class StormBake {
     }
     [MenuItem("Tools/Storm/Prepare")]
     public static void Prepare(){
+        MapBake.Prepare();
         if(AssetDatabase.LoadAssetAtPath<GameObject>(D+"Storm.prefab")) return;
         if(!AssetDatabase.IsValidFolder("Assets/Baked")) AssetDatabase.CreateFolder("Assets","Baked");
         var root=new GameObject("Storm");
