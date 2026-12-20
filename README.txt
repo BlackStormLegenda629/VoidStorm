@@ -1,4 +1,4 @@
-VoidStorm / исходный проект Unity 2022.3.62f1, Built-in, Android
+VoidStorm / исходный проект Unity 6000.3.30f1, Built-in, Android
 Распакованные Assets, Packages и ProjectSettings должны лежать в корне репозитория.
 Unity Build Automation → Android → Advanced settings
 Pre-export method name = StormBake.PreExport
