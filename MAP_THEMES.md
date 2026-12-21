@@ -1,6 +1,6 @@
 # VoidStorm Map Themes
 
-Unity 6000.3.30f1, Android, Built-in Render Pipeline, perspective camera.
+Unity 6000.3.13f1, Android, Built-in Render Pipeline, perspective camera.
 Build with StormBake.PreExport and Asset Bundles enabled. The output mapthemes.bundle is independent from voidstorm.bundle.
 
 Load one prefab and instantiate it once. Use the scene camera with camera.depthTextureMode |= DepthTextureMode.Depth.
