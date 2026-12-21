@@ -2,8 +2,8 @@ Shader "VoidStorm/Sky" {
 Properties { _Flash ("Light",Float)=0
  _MainTex ("Cloud field", 2D) = "gray" {} }
 SubShader {
- Tags { "Queue"="Geometry+501" "RenderType"="Background" "PreviewType"="Skybox" }
- Cull Front ZWrite Off
+ Tags { "Queue"="Geometry+501" "RenderType"="Background" "DisableBatching"="True" }
+ Cull Front ZWrite Off ZTest LEqual
  Pass {
  CGPROGRAM
  #pragma vertex vert
@@ -30,8 +30,11 @@ SubShader {
    half f=tex2D(_MainTex,p*6+wind*4).r;
    half field=smoothstep(.26,.75,n*.57+m*.33+f*.1);
    half3 cloud=lerp(half3(.105,.12,.16),half3(.64,.67,.73),field);
-   cloud+=_Flash*(.3+field*.65)*half3(.78,.86,1);
-   half3 c=lerp(half3(.44,.48,.55)+_Flash*.22,cloud,smoothstep(-.03,.19,d.y));
+   float3 stormDir=normalize(float3(.44,.37,-.84));
+   float3 otherDir=normalize(float3(-.48,.35,.67));
+   float bank=pow(saturate(dot(d,stormDir)),7)+.68*pow(saturate(dot(d,otherDir)),9);
+   cloud+=_Flash*(.055+bank*(.28+.64*field+.21*m))*half3(.72,.82,1);
+   half3 c=lerp(half3(.44,.48,.55)+_Flash*.046,cloud,smoothstep(-.03,.19,d.y));
    #ifndef UNITY_COLORSPACE_GAMMA
    c=GammaToLinearSpace(c);
    #endif

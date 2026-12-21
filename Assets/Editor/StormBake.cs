@@ -20,11 +20,11 @@ public static class StormBake {
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         var r=obj.AddComponent<MeshRenderer>();
         r.sharedMaterial=material; r.shadowCastingMode=ShadowCastingMode.Off;
-        r.receiveShadows=false; r.lightProbeUsage=LightProbeUsage.Off;
+        r.allowOcclusionWhenDynamic=false; r.receiveShadows=false; r.lightProbeUsage=LightProbeUsage.Off;
         r.reflectionProbeUsage=ReflectionProbeUsage.Off;
     }
     static Mesh RainMesh(){
-        const int count=6700;
+        const int count=12500;
         var rng=new System.Random(71);
         float R() => (float)rng.NextDouble();
         var v=new Vector3[count*4]; var uv=new Vector2[v.Length];
@@ -43,7 +43,20 @@ public static class StormBake {
             bounds=new Bounds(Vector3.zero,Vector3.one*20000)};
     }
     static void Sound(GameObject parent,string name,float volume){
+        var path="Assets/"+name+".wav";
+        var importer=(AudioImporter)AssetImporter.GetAtPath(path);
+        var format=importer.defaultSampleSettings;
+        format.loadType=AudioClipLoadType.DecompressOnLoad;
+        format.compressionFormat=AudioCompressionFormat.PCM;
+        format.preloadAudioData=true;
+        importer.loadInBackground=false;
+        importer.defaultSampleSettings=format;
+        importer.SetOverrideSampleSettings("Android",format);
+        importer.SaveAndReimport();
+        AssetImporter.GetAtPath(path).SetAssetBundleNameAndVariant(Bundle,"");
         var a=Child(parent,name).AddComponent<AudioSource>();
+        a.priority=48; a.dopplerLevel=0; a.reverbZoneMix=0;
+        a.spatialize=false; a.mute=false;
         a.clip=Load<AudioClip>(name+".wav"); a.loop=true;
         a.volume=volume; a.spatialBlend=0; a.playOnAwake=true;
     }
@@ -75,23 +88,28 @@ public static class StormBake {
             AssetDatabase.CreateAsset(dome,D+"Dome.asset");
             Draw(Child(root,"Clouds"),dome,sky);
             var light=Child(root,"Flash").AddComponent<Light>();
-            light.type=LightType.Directional; light.intensity=0;
+            light.type=LightType.Directional; light.intensity=0; light.shadows=LightShadows.None;
             light.color=new Color(.77f,.86f,1); light.transform.rotation=Quaternion.Euler(55,30,0);
             var clip=new AnimationClip{legacy=true,wrapMode=WrapMode.Loop,name="Thunderstorm"};
             var pulse=new AnimationCurve();
             pulse.AddKey(0,0);
             foreach(float t in new[]{2.7f,14.15f}){
-                pulse.AddKey(t-.04f,0); pulse.AddKey(t,.78f); pulse.AddKey(t+.13f,.08f);
-                pulse.AddKey(t+.21f,.52f); pulse.AddKey(t+.64f,0);
+                pulse.AddKey(t-.16f,0); pulse.AddKey(t,.44f); pulse.AddKey(t+.13f,.21f);
+                pulse.AddKey(t+.24f,.69f); pulse.AddKey(t+.52f,.18f); pulse.AddKey(t+1.16f,0);
             }
             pulse.AddKey(24,0);
-            clip.SetCurve("Flash",typeof(Light),"m_Intensity",pulse);
+            var softLight=AnimationCurve.Linear(0,0,24,0);
+            foreach(float t in new[]{2.7f,14.15f}){
+                softLight.AddKey(t-.15f,0); softLight.AddKey(t+.23f,.16f); softLight.AddKey(t+1,0);
+            }
+            clip.SetCurve("Flash",typeof(Light),"m_Intensity",softLight);
+            clip.SetCurve("RainField",typeof(MeshRenderer),"material._Flash",pulse);
             clip.SetCurve("Clouds",typeof(MeshRenderer),"material._Flash",pulse);
             AssetDatabase.CreateAsset(clip,D+"Storm.anim");
             var anim=root.AddComponent<Animation>();
             anim.AddClip(clip,clip.name); anim.clip=clip; anim.playAutomatically=true;
             anim.cullingType=AnimationCullingType.AlwaysAnimate;
-            Sound(root,"Rain",.45f); Sound(root,"Thunder",.74f);
+            Sound(root,"Rain",.82f); Sound(root,"Thunder",.78f);
             if(!PrefabUtility.SaveAsPrefabAsset(root,D+"Storm.prefab")) throw new IOException("Storm prefab");
             AssetImporter.GetAtPath(D+"Storm.prefab").SetAssetBundleNameAndVariant(Bundle,"");
             AssetDatabase.SaveAssets();

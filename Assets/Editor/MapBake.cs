@@ -62,8 +62,9 @@ public static class MapBake {
             string name=names[i];
             var mat=new Material(sh){mainTexture=tex};
             mat.SetFloat("_Mode",i);
-            mat.SetFloat("_Coverage",i==0 ? .83f : i==1 ? .31f : .71f);
-            mat.SetFloat("_Slope",i==1 ? .955f : .72f);
+            mat.SetFloat("_DepthTest",(int)CompareFunction.LessEqual);
+            mat.SetFloat("_Coverage",i==0 ? .83f : i==1 ? .39f : .71f);
+            mat.SetFloat("_Slope",i==1 ? .87f : .66f);
             mat.SetFloat("_Opacity",i==1 ? .95f : .87f);
             AssetDatabase.CreateAsset(mat,Dir+name+".mat");
             var direct=new Material(mat);

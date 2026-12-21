@@ -2,7 +2,10 @@ Shader "VoidStorm/MapTheme" {
  Properties {
   _MainTex ("Terrain noise",2D)="gray"{}
   _Mode ("Snow 0 / Puddles 1 / Grass 2",Float)=0
-  _Direct ("Use mesh surface",Float)=0
+  _Direct ("0 auto, 1 mesh, 2 plane, 3 depth only",Float)=0
+  _EyeHeight ("Plane below camera (m)",Float)=1.48
+  _GroundY ("Fixed plane height",Float)=0
+  _FixedHeight ("Use fixed world height",Float)=0
   [HideInInspector] _DepthTest ("Depth test",Float)=8
   _Coverage ("Coverage",Range(0,1))=.77
   _Opacity ("Opacity",Range(0,1))=.88
@@ -24,12 +27,13 @@ Shader "VoidStorm/MapTheme" {
  #include "UnityCG.cginc"
  UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
  sampler2D _MainTex;
+ float _EyeHeight,_GroundY,_FixedHeight;
  float _Direct,_Mode,_Coverage,_Opacity,_Scale,_Slope,_Distance,_MinHeight,_MaxHeight;
  half4 _Tint;
  struct v2f { float4 pos:SV_POSITION; float4 sp:TEXCOORD0; float3 ray:TEXCOORD1; float3 norm:TEXCOORD2; };
  v2f vert(appdata_base v){
    v2f o;
-   if(_Direct>.5){
+   if(_Direct>.5 && _Direct<1.5){
      o.pos=UnityObjectToClipPos(v.vertex);
      o.ray=mul(unity_ObjectToWorld,v.vertex).xyz-_WorldSpaceCameraPos;
      o.norm=UnityObjectToWorldNormal(v.normal);
@@ -55,22 +59,48 @@ Shader "VoidStorm/MapTheme" {
    float k=r-a*.31;
    return q/max(.015,r)*sin(k*126)*saturate(1-abs(k)*16)*(1-a)*smoothstep(0,.08,a);
  }
- half4 frag(v2f i):SV_Target{
+ half4 frag(v2f i, out float zOut:SV_Depth):SV_Target{
    float3 rel=i.ray;
    float3 normal=normalize(i.norm);
-   if(_Direct<.5){
-     float z=SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,i.sp.xy/i.sp.w);
+   zOut=i.pos.z;
+   if(_Direct<.5 || _Direct>1.5){
+     float2 uv=i.sp.xy/i.sp.w;
+     float z=SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,uv);
      float depth=LinearEyeDepth(z);
-     rel*=depth;
-     float3 n=cross(ddy(rel),ddx(rel));
-     n*=rsqrt(max(1e-18,dot(n,n)));
-     normal=dot(n,rel)>0?-n:n;
-     clip(min(depth-.65,_ProjectionParams.z*.998-depth));
+     float3 sampled=rel*depth;
+     float3 n=cross(ddy(sampled),ddx(sampled));
+     float len2=dot(n,n);
+     n*=rsqrt(max(1e-20,len2));
+     bool empty=z<=.000001 || z>=.999999 || depth<=_ProjectionParams.y*1.001;
+     bool forcePlane=_Direct>1.5 && _Direct<2.5;
+     if(forcePlane || (empty && _Direct<.5)){
+       // A local, depth-tested plane for cameras without a sampled depth texture.
+       float level=lerp(-_EyeHeight,_GroundY-_WorldSpaceCameraPos.y,_FixedHeight);
+       clip(-rel.y-.025);
+       rel*=level/min(rel.y,-.001);
+       normal=float3(0,1,0);
+       float4 cs=mul(UNITY_MATRIX_VP,float4(_WorldSpaceCameraPos+rel,1));
+       clip(cs.w-.15);
+       zOut=cs.z/cs.w;
+       #if defined(SHADER_API_GLCORE) || defined(SHADER_API_GLES) || defined(SHADER_API_GLES3)
+         zOut=zOut*.5+.5;
+       #endif
+       zOut=saturate(zOut);
+     } else {
+       clip(min(depth-.45,_ProjectionParams.z*.998-depth));
+       rel=sampled;
+       normal=dot(n,rel)>0?-n:n;
+       #if defined(UNITY_REVERSED_Z)
+         zOut=1;
+       #else
+         zOut=0;
+       #endif
+     }
    }
    float3 w=rel+_WorldSpaceCameraPos;
    float d=length(rel);
    clip(min(min(w.y-_MinHeight,_MaxHeight-w.y),min(normal.y-_Slope,_Distance-d)));
-   float fade=smoothstep(_Slope,min(.999,_Slope+.11),normal.y)*(1-smoothstep(.72*_Distance,_Distance,d));
+   float fade=smoothstep(min(.98,_Slope),min(1.0,_Slope+.11),normal.y)*(1-smoothstep(.72*_Distance,_Distance,d));
    float2 p=w.xz*_Scale;
    half4 broad=tex2D(_MainTex,p*.048);
    half4 grain=tex2D(_MainTex,p*.43);
